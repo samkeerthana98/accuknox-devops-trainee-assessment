@@ -63,18 +63,18 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Apply Kubernetes manifests
-        shell: bash
+        shell: powershell
         run: kubectl apply -f k8s/namespace.yaml -f k8s/deployment.yaml -f k8s/service.yaml -f k8s/ingress.yaml
 
       - name: Set image to exact commit SHA
-        shell: bash
+        shell: powershell
         env:
           FULL_SHA: ${{ github.sha }}
         run: |
-          SHORT_SHA="${FULL_SHA:0:7}"
-          echo "Deploying image tag sha-$SHORT_SHA"
+          $SHORT_SHA = $env:FULL_SHA.Substring(0, 7)
+          Write-Output "Deploying image tag sha-$SHORT_SHA"
           kubectl set image deployment/wisecow wisecow=ghcr.io/samkeerthana98/accuknox-devops-trainee-assessment:sha-$SHORT_SHA -n wisecow
 
       - name: Wait for rollout
-        shell: bash
+        shell: powershell
         run: kubectl rollout status deployment/wisecow -n wisecow --timeout=120s
