@@ -150,7 +150,13 @@ From the host machine, `https://wisecow.local` is reachable when `wisecow.local`
   - `ghcr.io/samkeerthana98/accuknox-devops-trainee-assessment:sha-<commit-sha>`
 - Workflow permissions: `contents: read`, `packages: write`. No personal access token is needed.
 
-Kubernetes deployment from CI is **not** automated — the manifests in `k8s/` are applied manually (see section 4).
+Kubernetes deployment is automated for pushes to `main`:
+
+1. The `build` job builds the Docker image and publishes it to GHCR with both `latest` and a commit-specific tag (`sha-<short-commit-sha>`).
+2. After a successful build, the `deploy` job runs on the Windows self-hosted GitHub Actions runner labelled `self-hosted, Windows, minikube`.
+3. The deploy job applies the Kubernetes manifests, updates the `wisecow` Deployment to the exact commit-SHA image, and waits for the rollout to complete (`kubectl rollout status`, 120 s timeout).
+
+Pull requests only build the image; they never deploy.
 
 ## 8. Health scripts
 
@@ -207,9 +213,9 @@ With lowered thresholds every check prints `WARNING: <value>% (threshold <n>%)` 
 - **`/usr/bin/env: 'bash\r': No such file or directory` in the container** — the script has Windows CRLF line endings. The Dockerfile normalizes them with `sed -i 's/\r$//'`; if you copy the script elsewhere, convert with `dos2unix` or your editor's LF setting.
 - **`fortune` or `cowsay` "not found" in the container** — on Debian these install into `/usr/games`. The Dockerfile symlinks them into `/usr/local/bin`; the `fortunes-min` package supplies the quote database.
 - **Minikube start fails with `icacls.exe` not recognized (Windows)** — `C:\Windows\System32` is missing from the PATH of the shell running Minikube. Add it, run `minikube delete`, then `minikube start --driver=docker` again.
-- **Pod stuck in `ImagePullBackOff`** — the cluster cannot find `wisecow:latest`. Run `minikube image load wisecow:latest` (the Deployment uses `imagePullPolicy: IfNotPresent`).
+- **Pod stuck in `ImagePullBackOff`** — the cluster cannot pull the GHCR image. The Deployment references `ghcr.io/samkeerthana98/accuknox-devops-trainee-assessment` with `imagePullPolicy: Always`. Check: (1) the GHCR package visibility — it is public, so no pull secret is needed, but a private package would require one; (2) that the image tag the deploy job set (e.g. `sha-<short-commit>`) was actually pushed to GHCR; (3) the exact reason with `kubectl describe pod -n wisecow <pod-name>` (Events section) or `kubectl get events -n wisecow`.
 - **Ingress has no ADDRESS** — wait for the `ingress-nginx-controller` pod in the `ingress-nginx` namespace to become ready, or check `minikube addons list` shows ingress enabled.
 - **`curl https://<minikube-ip>` times out from the host** — with the Docker driver the cluster runs inside the Docker Desktop VM; use a NodePort, `minikube tunnel`, or an `ingress-nginx` port-forward as described in section 6. Testing with `minikube ssh` + `curl -k` from inside the node always works.
 - **`curl: (60) SSL certificate problem`** — expected with a self-signed certificate; use `curl -k` or import `tls/wisecow.local.crt` into your trust store.
 - **`curl: (6) Could not resolve host: wisecow.local`** — the host name is not a real DNS name. Add `wisecow.local` to your hosts file, or use curl's `--resolve` flag as shown above.
-- **First GHCR push is invisible to others** — the package is created private; change its visibility or add collaborators in the package settings on GitHub.
+- **Others cannot pull the GHCR image** — the package is currently public. If it is ever switched to private, the cluster would need an imagePullSecret (a PAT with `read:packages`) or the visibility changed back in the package settings on GitHub.
