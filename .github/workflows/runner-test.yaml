@@ -21,8 +21,10 @@ jobs:
 
       - name: Report success
         if: success()
-        run: echo "SUCCESS: self-hosted runner can reach the Minikube cluster and the wisecow namespace."
+        run: |
+          echo "SUCCESS: self-hosted runner can reach the Minikube cluster and the wisecow namespace."
 
       - name: Report failure
         if: failure()
-        run: echo "FAILURE: one of the checks above failed - see the failed step for details."
+        run: |
+          echo "FAILURE: one of the checks above failed - see the failed step for details."
