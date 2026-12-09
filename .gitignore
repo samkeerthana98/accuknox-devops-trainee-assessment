@@ -1,0 +1,4 @@
+# TLS key and certificate (never commit)
+tls/
+*.key
+*.crt
