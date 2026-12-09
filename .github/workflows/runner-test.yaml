@@ -1,0 +1,28 @@
+name: Runner Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-runner:
+    runs-on: [self-hosted, Windows, minikube]
+    steps:
+      - name: Check Windows username
+        run: whoami
+
+      - name: Check kubectl version
+        run: kubectl version --client
+
+      - name: Get nodes
+        run: kubectl get nodes
+
+      - name: Get wisecow pods
+        run: kubectl get pods -n wisecow
+
+      - name: Report success
+        if: success()
+        run: echo "SUCCESS: self-hosted runner can reach the Minikube cluster and the wisecow namespace."
+
+      - name: Report failure
+        if: failure()
+        run: echo "FAILURE: one of the checks above failed - see the failed step for details."
